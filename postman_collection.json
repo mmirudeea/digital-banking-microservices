@@ -1,0 +1,87 @@
+{
+  "info": {
+    "name": "Digital Banking Microservices",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Create Customer (Alice)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Alice Popescu\",\n  \"email\": \"alice@bank.com\"\n}" },
+        "url": "http://localhost:8081/api/customers"
+      }
+    },
+    {
+      "name": "2. Create Customer (Bob)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Bob Ionescu\",\n  \"email\": \"bob@bank.com\"\n}" },
+        "url": "http://localhost:8081/api/customers"
+      }
+    },
+    {
+      "name": "3. Create Checking Account for Alice",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerId\": 1,\n  \"type\": \"CHECKING\",\n  \"initialBalance\": 1000.00\n}" },
+        "url": "http://localhost:8081/api/accounts"
+      }
+    },
+    {
+      "name": "4. Create Savings Account for Bob",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerId\": 2,\n  \"type\": \"SAVINGS\",\n  \"initialBalance\": 250.00\n}" },
+        "url": "http://localhost:8081/api/accounts"
+      }
+    },
+    {
+      "name": "5. View Alice's Accounts & Balances",
+      "request": { "method": "GET", "url": "http://localhost:8081/api/accounts/customer/1" }
+    },
+    {
+      "name": "6. Transfer Funds - SUCCESSFUL",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"sourceAccountId\": 1,\n  \"destinationAccountId\": 2,\n  \"amount\": 200.00\n}" },
+        "url": "http://localhost:8082/api/transactions/transfer"
+      }
+    },
+    {
+      "name": "7. Transfer Funds - REJECTED",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"sourceAccountId\": 1,\n  \"destinationAccountId\": 2,\n  \"amount\": 50000.00\n}" },
+        "url": "http://localhost:8082/api/transactions/transfer"
+      }
+    },
+    {
+      "name": "8. Admin - Inspect All Transactions",
+      "request": { "method": "GET", "url": "http://localhost:8082/api/transactions" }
+    },
+    {
+      "name": "9. Admin - Filter Rejected Transactions",
+      "request": { "method": "GET", "url": "http://localhost:8082/api/transactions?status=REJECTED" }
+    },
+    {
+      "name": "10. Admin - Freeze Account #1",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"FROZEN\"\n}" },
+        "url": "http://localhost:8081/api/accounts/1/status"
+      }
+    },
+    {
+      "name": "11. Verify Async Notifications",
+      "request": { "method": "GET", "url": "http://localhost:8083/api/notifications" }
+    }
+  ]
+}

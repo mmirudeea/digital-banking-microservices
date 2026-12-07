@@ -1,0 +1,67 @@
+name: Digital Banking Microservices CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build & Unit Test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [account-service, transaction-service, notification-service]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build and run tests
+        working-directory: ./${{ matrix.service }}
+        run: mvn clean test
+
+  deploy-docker-and-verify:
+    name: Package, Deploy to Docker & Smoke Test
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and deploy microservices with Docker Compose
+        run: docker compose up -d --build
+
+      - name: Wait for services to become healthy
+        run: |
+          for port in 8081 8082 8083; do
+            for i in $(seq 1 30); do
+              if curl -sf http://localhost:$port/actuator/health | grep -q "UP"; then
+                break
+              fi
+              sleep 3
+            done
+          done
+
+      - name: End-to-End Integration Smoke Test (REST + RabbitMQ)
+        run: |
+          curl -sf -X POST http://localhost:8081/api/customers -H "Content-Type: application/json" -d '{"name":"CI Alice","email":"ci.alice@bank.com"}'
+          curl -sf -X POST http://localhost:8081/api/customers -H "Content-Type: application/json" -d '{"name":"CI Bob","email":"ci.bob@bank.com"}'
+          curl -sf -X POST http://localhost:8081/api/accounts -H "Content-Type: application/json" -d '{"customerId":1,"type":"CHECKING","initialBalance":500.00}'
+          curl -sf -X POST http://localhost:8081/api/accounts -H "Content-Type: application/json" -d '{"customerId":2,"type":"SAVINGS","initialBalance":100.00}'
+          TX_RES=$(curl -sf -X POST http://localhost:8082/api/transactions/transfer -H "Content-Type: application/json" -d '{"sourceAccountId":1,"destinationAccountId":2,"amount":125.00}')
+          echo "$TX_RES" | grep -q '"status":"SUCCESSFUL"'
+          sleep 2
+          NOTIF_RES=$(curl -sf http://localhost:8083/api/notifications)
+          echo "$NOTIF_RES" | grep -q "SUCCEEDED"
+
+      - name: Tear down Docker stack
+        if: always()
+        run: docker compose down -v
